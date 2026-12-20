@@ -833,6 +833,23 @@ class UniHubTests(TestCase):
     self.assertEqual(response.status_code,302)
     profile.refresh_from_db()
     self.assertEqual(profile.semester,"semester_2")
+ def test_login_accepts_email_or_username(self):
+    self.student.email="Student.Account@example.com"
+    self.student.set_password("login-test-password")
+    self.student.save(update_fields=["email","password"])
+
+    username_response=self.client.post(reverse("login"),{
+        "username":"student",
+        "password":"login-test-password",
+    })
+    self.assertRedirects(username_response,reverse("dashboard"))
+
+    self.client.logout()
+    email_response=self.client.post(reverse("login"),{
+        "username":"student.account@EXAMPLE.COM",
+        "password":"login-test-password",
+    })
+    self.assertRedirects(email_response,reverse("dashboard"))
  def test_years_depend_on_specialty_cycle(self):
     self.assertEqual(years_for_specialty(self.preparatory),(1,2))
     self.assertEqual(years_for_specialty(self.master),(1,2))

@@ -49,7 +49,7 @@ The project uses Django server-rendered templates, SQLite for local development,
 |---|---|---|
 | `/` | Home | Public landing page with platform overview and product preview |
 | `/register/` | Registration | Creates a student or professor account from an account-type dropdown |
-| `/login/` | Login | Authenticates by username and password; redirects by account role |
+| `/login/` | Login | Authenticates by username or email and password; redirects by account role |
 | `/logout/` | Logout | Signs out the current account |
 | `/student-form/` | Account setup | Students choose faculty, specialty, year, and avatar; professors choose faculty and avatar only |
 | `/student-hub/` | Student dashboard | Personalized current subjects, tasks, and recent resources |

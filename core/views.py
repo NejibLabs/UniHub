@@ -164,7 +164,15 @@ def login_view(request):
     if request.user.is_authenticated: return redirect("dashboard")
     error=""
     if request.method=="POST":
-        user=authenticate(request,username=request.POST.get("username","").strip(),password=request.POST.get("password",""))
+        identifier=request.POST.get("username","").strip()
+        password=request.POST.get("password","")
+        user=None
+        if identifier:
+            try:
+                matched_user=get_user_model().objects.get(email__iexact=identifier)
+                user=authenticate(request,username=matched_user.username,password=password)
+            except get_user_model().DoesNotExist:
+                user=authenticate(request,username=identifier,password=password)
         if user:
             login(request,user); profile=profile_for(user); profile.refresh_semester(); log(user,"Logged in")
             nxt=request.POST.get("next") or request.GET.get("next")
@@ -172,7 +180,7 @@ def login_view(request):
             if profile.role=="professor":
                 return redirect("subject_list")
             return redirect("dashboard")
-        error="The username or password you entered is incorrect."
+        error="The username, email, or password you entered is incorrect."
     return render(request,"registration/login.html",{"error":error,"next":request.GET.get("next","")})
 
 @login_required
