@@ -85,9 +85,8 @@ class UniHubTests(TestCase):
     response=self.client.get(reverse("about"))
     self.assertEqual(response.status_code,200)
     self.assertIn('<body class="about-body">',response.content.decode())
-    self.assertContains(response,'src="/static/img/Logo%20%C3%A9ducatif%20U.png"')
-    self.assertContains(response,'background:linear-gradient(115deg,#fbfaffc9,#fbfaff80)')
-    self.assertContains(response,"developed by a fellow student")
+    self.assertContains(response,'href="/static/css/style.css"')
+    self.assertNotContains(response,'<style')
     self.assertContains(response,"no religious, political, or other unrelated purpose or affiliation")
     self.assertContains(response,"Made to support the everyday student journey.")
     self.assertContains(response,"Your academic space, step by step.")
@@ -96,7 +95,7 @@ class UniHubTests(TestCase):
     response=self.client.get(reverse("about"))
 
     self.assertEqual(response.status_code,200)
-    self.assertContains(response,'src="/static/img/mohamed-nejib-ben-hmida.png"')
+    self.assertContains(response,'src="/static/img/mohamed_nejib_ben_hmida.png"')
     self.assertContains(response,'alt="Portrait of Mohamed Nejib Ben Hmida"')
     self.assertContains(response,"Third-year Ecological Engineering student")
     self.assertContains(response,"Bachelor’s degree in Big Data and Data Analysis")
@@ -113,8 +112,9 @@ class UniHubTests(TestCase):
     self.client.force_login(self.student)
     response=self.client.get(reverse("student_form"))
     self.assertEqual(response.status_code,200)
-    self.assertContains(response,'url("/static/img/student-setup-pastel-campus.png")')
-    self.assertContains(response,'src="/static/img/Logo%20%C3%A9ducatif%20U.png"')
+    self.assertContains(response,'href="/static/css/style.css"')
+    self.assertContains(response,'src="/static/img/Logo%20%C3%A9ducatif%20U%20Shadow.png"')
+    self.assertNotContains(response,'<style')
     self.assertContains(response,'enctype="multipart/form-data"')
     self.assertContains(response,'aria-label="Profile initials">ST</span>')
     self.assertContains(response,'aria-controls="id_avatar">Change</button>')
@@ -780,10 +780,12 @@ class UniHubTests(TestCase):
     r=Resource.objects.create(subject=self.subject,title="Notes",url="https://example.com",submitted_by=self.student)
     self.client.login(username="student",password="StrongPass123!")
     self.assertEqual(self.client.post(reverse("verify_resource",args=[r.pk])).status_code,403)
- def test_professor_can_verify(self):
+ def test_professor_cannot_verify_in_restricted_mode(self):
     r=Resource.objects.create(subject=self.subject,title="Notes",url="https://example.com",submitted_by=self.student)
     self.client.login(username="prof",password="StrongPass123!")
-    self.assertEqual(self.client.post(reverse("verify_resource",args=[r.pk])).status_code,302); r.refresh_from_db(); self.assertTrue(r.is_verified)
+    self.assertEqual(self.client.post(reverse("verify_resource",args=[r.pk])).status_code,403)
+    r.refresh_from_db()
+    self.assertFalse(r.is_verified)
  def test_task_toggle_requires_login(self):
     t=ToDo.objects.create(subject=self.subject,title="Read",created_by=self.student,assigned_to=self.student)
     self.assertEqual(self.client.post(reverse("toggle_task",args=[t.pk])).status_code,302)
@@ -880,3 +882,45 @@ class UniHubTests(TestCase):
     profile.refresh_from_db()
     self.assertEqual(profile.specialty,self.preparatory)
     self.assertEqual(profile.current_year,2)
+ def test_resource_name_includes_document_year(self):
+    resource=Resource.objects.create(
+        subject=self.subject,
+        title="Hydrology exam",
+        document_date=date(2024,6,15),
+        url="https://example.com/exam",
+        submitted_by=self.student,
+    )
+    self.assertEqual(resource.display_name,"Hydrology exam - 2024")
+    self.assertEqual(str(resource),"Hydrology exam - 2024")
+ def test_professor_registration_setup_has_only_faculty_and_avatar(self):
+    response=self.client.post(reverse("register"),{
+        "username":"faculty-professor",
+        "email":"faculty-professor@example.com",
+        "password1":"Turtle!River49",
+        "password2":"Turtle!River49",
+        "role":"professor",
+    })
+    self.assertRedirects(response,reverse("student_form"))
+    profile=UserProfile.objects.get(user__username="faculty-professor")
+    self.assertEqual(profile.role,"professor")
+
+    setup_response=self.client.get(reverse("student_form"))
+    self.assertEqual(setup_response.status_code,200)
+    self.assertContains(setup_response,'name="faculty"')
+    self.assertContains(setup_response,'name="avatar"')
+    self.assertNotContains(setup_response,'name="specialty"')
+    self.assertNotContains(setup_response,'name="current_year"')
+ def test_professor_can_open_subjects_and_news_but_not_search_or_dashboard(self):
+    self.prof.profile.faculty=self.subject.specialty.faculty
+    self.prof.profile.save(update_fields=["faculty"])
+    self.client.force_login(self.prof)
+
+    dashboard_response=self.client.get(reverse("dashboard"))
+    self.assertRedirects(dashboard_response,reverse("subject_list"))
+    subjects_response=self.client.get(reverse("subject_list"))
+    self.assertEqual(subjects_response.status_code,200)
+    self.assertContains(subjects_response,self.subject.name)
+    news_response=self.client.get(reverse("news_feed"))
+    self.assertEqual(news_response.status_code,200)
+    search_response=self.client.get(reverse("search"))
+    self.assertRedirects(search_response,reverse("subject_list"))

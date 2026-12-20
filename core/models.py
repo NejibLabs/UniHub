@@ -64,6 +64,7 @@ class UserProfile(models.Model):
     ROLE_CHOICES=[("student","Student"),("professor","Professor"),("representative","Department representative")]
     user=models.OneToOneField(settings.AUTH_USER_MODEL,on_delete=models.CASCADE,related_name="profile")
     role=models.CharField(max_length=20,choices=ROLE_CHOICES,default="student")
+    faculty=models.ForeignKey("Faculty",on_delete=models.SET_NULL,null=True,blank=True,related_name="professors")
     semester=models.CharField(max_length=12,choices=SEMESTER_CHOICES,default=current_semester)
     specialty=models.ForeignKey(Specialty,on_delete=models.SET_NULL,null=True,blank=True,related_name="students")
     current_year=models.PositiveSmallIntegerField(choices=[(1,"Year 1"),(2,"Year 2"),(3,"Year 3")],default=1)
@@ -94,13 +95,17 @@ class Resource(models.Model):
     author=models.CharField(max_length=200,blank=True)
     category=models.CharField(max_length=12,choices=CATEGORY_CHOICES,default="other")
     description=models.TextField(blank=True)
+    document_date=models.DateField(default=timezone.localdate)
     url=models.URLField()
     submitted_by=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.CASCADE,related_name="submitted_resources")
     is_verified=models.BooleanField(default=False)
     verified_by=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True,related_name="verified_resources")
     created_at=models.DateTimeField(auto_now_add=True)
     class Meta: ordering=["-is_verified","-created_at"]
-    def __str__(self): return self.title
+    @property
+    def display_name(self):
+        return f"{self.title} - {self.document_date.year}"
+    def __str__(self): return self.display_name
 
 class ToDo(models.Model):
     subject=models.ForeignKey(Subject,on_delete=models.CASCADE,related_name="tasks")

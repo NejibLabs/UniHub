@@ -28,9 +28,15 @@ class RegisterForm(UserCreationForm):
     email=forms.EmailField(required=True)
     first_name=forms.CharField(max_length=150,required=False)
     last_name=forms.CharField(max_length=150,required=False)
+    role=forms.ChoiceField(
+        choices=(("student","Student"),("professor","Professor")),
+        required=False,
+        initial="student",
+        label="Account type",
+    )
     class Meta(UserCreationForm.Meta):
         model=User
-        fields=("username","first_name","last_name","email")
+        fields=("username","first_name","last_name","email","role")
     def clean_email(self):
         value=self.cleaned_data["email"].strip().lower()
         if User.objects.filter(email__iexact=value).exists(): raise forms.ValidationError("An account with this email already exists.")
@@ -69,6 +75,19 @@ class StudentProfileForm(SpecialtyCycleFormMixin,forms.ModelForm):
             self.fields["specialty"].queryset=specialties.filter(faculty_id=faculty_id)
         else:
             self.fields["specialty"].widget.attrs["disabled"]="disabled"
+
+class ProfessorProfileForm(forms.ModelForm):
+    faculty=forms.ModelChoiceField(queryset=Faculty.objects.all(),required=True)
+    avatar=forms.ImageField(label="Profile picture",required=False,widget=forms.FileInput)
+
+    class Meta:
+        model=UserProfile
+        fields=("faculty","avatar")
+
+    def __init__(self,*args,**kwargs):
+        super().__init__(*args,**kwargs)
+        self.order_fields(("avatar","faculty"))
+        self.fields["avatar"].widget.attrs["class"]="student-setup-avatar-input"
 class ProfileForm(forms.ModelForm):
     first_name=forms.CharField(max_length=150,required=False)
     last_name=forms.CharField(max_length=150,required=False)
@@ -110,8 +129,11 @@ class ContactMessageForm(forms.ModelForm):
 class ResourceForm(forms.ModelForm):
     class Meta:
         model=Resource
-        fields=("title","author","category","description","url")
-        widgets={"description":forms.Textarea(attrs={"rows":3})}
+        fields=("title","author","category","document_date","description","url")
+        widgets={
+            "document_date":forms.DateInput(attrs={"type":"date"}),
+            "description":forms.Textarea(attrs={"rows":3}),
+        }
 
     def __init__(self,*args,**kwargs):
         super().__init__(*args,**kwargs)

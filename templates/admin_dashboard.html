@@ -80,7 +80,7 @@
     {% for resource in latest_resources %}
       <div class="list-row">
         <span>
-          <b>{{ resource.title }}</b>
+          <b>{{ resource.display_name }}</b>
           <small>{{ resource.get_category_display }} · {{ resource.subject.name }} · {{ resource.subject.specialty.name }} · {{ resource.submitted_by.username }} · {{ resource.created_at }}</small>
         </span>
         {% if resource.is_verified %}

@@ -11,7 +11,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from .models import Faculty,Specialty,Subject,UserProfile,Resource,ToDo,ActivityLog,NewsPost,NewsComment,NewsLike,ContactMessage,years_for_specialty
-from .forms import RegisterForm,StudentProfileForm,ProfileForm,ResourceForm,ToDoForm,NewsPostForm,NewsCommentForm,ContactMessageForm
+from .forms import RegisterForm,StudentProfileForm,ProfessorProfileForm,ProfileForm,ResourceForm,ToDoForm,NewsPostForm,NewsCommentForm,ContactMessageForm
 
 def profile_for(user):
     obj,created=UserProfile.objects.get_or_create(user=user)
@@ -153,7 +153,7 @@ def register(request):
         user=form.save()
         UserProfile.objects.create(
             user=user,
-            role="student",
+            role=form.cleaned_data.get("role") or "student",
         )
         login(request,user); log(user,"Account created")
         messages.success(request,"Your account is ready. Complete your academic profile.")
@@ -169,6 +169,8 @@ def login_view(request):
             login(request,user); profile=profile_for(user); profile.refresh_semester(); log(user,"Logged in")
             nxt=request.POST.get("next") or request.GET.get("next")
             if nxt and url_has_allowed_host_and_scheme(nxt,allowed_hosts={request.get_host()},require_https=request.is_secure()): return redirect(nxt)
+            if profile.role=="professor":
+                return redirect("subject_list")
             return redirect("dashboard")
         error="The username or password you entered is incorrect."
     return render(request,"registration/login.html",{"error":error,"next":request.GET.get("next","")})
@@ -180,18 +182,31 @@ def logout_view(request):
 
 @login_required
 def student_form(request):
-    profile=profile_for(request.user); form=StudentProfileForm(request.POST or None,request.FILES or None,instance=profile)
+    profile=profile_for(request.user)
+    form_class=ProfessorProfileForm if profile.role=="professor" else StudentProfileForm
+    form=form_class(request.POST or None,request.FILES or None,instance=profile)
     if request.method=="POST" and form.is_valid():
-        form.save(); messages.success(request,"Your academic profile has been saved."); return redirect("dashboard")
+        form.save()
+        if profile.role=="professor":
+            messages.success(request,"Your professor profile has been saved.")
+            return redirect("subject_list")
+        messages.success(request,"Your academic profile has been saved.")
+        return redirect("dashboard")
     name_parts=[part for part in (request.user.first_name,request.user.last_name) if part]
     initials="".join(part[0] for part in name_parts[:2]) or request.user.username[:2]
     if len(initials)==1 and request.user.username:
         initials+=request.user.username[1:2]
-    return render(request,"registration/student_form.html",{"form":form,"avatar_initials":initials.upper()})
+    return render(request,"registration/student_form.html",{
+        "form":form,
+        "avatar_initials":initials.upper(),
+        "is_professor":profile.role=="professor",
+    })
 
 @login_required
 def dashboard(request):
     p=profile_for(request.user)
+    if p.role=="professor":
+        return redirect("subject_list")
     p.refresh_semester()
     semester_number=1 if p.semester=="semester_1" else 2
     subjects=Subject.objects.none()
@@ -212,6 +227,33 @@ def dashboard(request):
         "resources":resources[:5],
         "pending_count":tasks.filter(is_completed=False).distinct().count(),
         "resource_count":verified_resource_count,
+    })
+
+@login_required
+def subject_list(request):
+    profile=profile_for(request.user)
+    if profile.role!="professor":
+        return redirect("dashboard")
+    if not profile.faculty_id:
+        messages.warning(request,"Complete your professor profile by choosing a faculty.")
+        return redirect("student_form")
+
+    q=request.GET.get("q","").strip()
+    specialty_id=request.GET.get("specialty","").strip()
+    subjects=Subject.objects.filter(specialty__faculty=profile.faculty).select_related(
+        "specialty","specialty__faculty"
+    )
+    if q:
+        subjects=subjects.filter(Q(name__icontains=q)|Q(code__icontains=q)|Q(description__icontains=q))
+    if specialty_id:
+        subjects=subjects.filter(specialty_id=specialty_id)
+
+    return render(request,"academics/subject_list.html",{
+        "subjects":subjects.order_by("specialty__name","year","semester","name"),
+        "specialties":Specialty.objects.filter(faculty=profile.faculty).order_by("name"),
+        "query":q,
+        "selected_specialty":specialty_id,
+        "professor_view":True,
     })
 
 @login_required
@@ -246,14 +288,20 @@ def specialty_subjects(request):
 def news_feed(request):
     profile=profile_for(request.user)
     is_student=profile.role=="student" and not request.user.is_staff
+    is_professor=profile.role=="professor" and not request.user.is_staff
     if is_student and not profile.specialty_id:
         messages.warning(request,"Complete your academic profile before posting faculty news.")
+        return redirect("student_form")
+    if is_professor and not profile.faculty_id:
+        messages.warning(request,"Complete your professor profile by choosing a faculty.")
         return redirect("student_form")
 
     faculties=Faculty.objects.all().order_by("name")
     selected_faculty_id=request.GET.get("faculty")
     if "faculty" not in request.GET and profile.specialty and profile.specialty.faculty_id:
         selected_faculty_id=str(profile.specialty.faculty_id)
+    elif "faculty" not in request.GET and is_professor:
+        selected_faculty_id=str(profile.faculty_id)
     selected_faculty=faculties.filter(pk=selected_faculty_id).first() if selected_faculty_id else None
 
     if request.method=="POST":
@@ -286,6 +334,8 @@ def news_feed(request):
             form.fields["faculty"].queryset=Faculty.objects.filter(
                 pk=profile.specialty.faculty_id,
             )
+        if is_professor:
+            form.fields["faculty"].queryset=Faculty.objects.filter(pk=profile.faculty_id)
         if form.is_valid():
             post=form.save(commit=False)
             post.author=request.user
@@ -302,6 +352,8 @@ def news_feed(request):
             form.fields["faculty"].queryset=Faculty.objects.filter(
                 pk=profile.specialty.faculty_id,
             )
+        if is_professor:
+            form.fields["faculty"].queryset=Faculty.objects.filter(pk=profile.faculty_id)
 
     posts=NewsPost.objects.select_related("author__profile","faculty").prefetch_related("comments__author__profile").annotate(
         like_count=Count("likes",distinct=True),
@@ -326,7 +378,11 @@ def subject_vault(request,subject_id):
 
 @login_required
 def add_resource(request,subject_id):
-    subject=get_object_or_404(Subject,pk=subject_id); form=ResourceForm(request.POST or None)
+    subject=get_object_or_404(Subject,pk=subject_id)
+    p=profile_for(request.user)
+    if p.role=="professor":
+        return HttpResponseForbidden("Professors cannot add resources in restricted mode.")
+    form=ResourceForm(request.POST or None)
     if request.method=="POST" and form.is_valid():
         obj=form.save(commit=False); obj.subject=subject; obj.submitted_by=request.user; obj.save(); log(request.user,"Resource submitted",obj.title)
         messages.success(request,"Resource submitted for review."); return redirect("subject_vault",subject_id=subject.pk)
@@ -336,7 +392,9 @@ def add_resource(request,subject_id):
 @require_POST
 def verify_resource(request,resource_id):
     p=profile_for(request.user); obj=get_object_or_404(Resource,pk=resource_id)
-    if not (request.user.is_staff or p.role in ("professor","representative")): return HttpResponseForbidden("You do not have permission to verify resources.")
+    if p.role=="professor":
+        return HttpResponseForbidden("Professors cannot verify resources in restricted mode.")
+    if not (request.user.is_staff or p.role=="representative"): return HttpResponseForbidden("You do not have permission to verify resources.")
     obj.is_verified=True; obj.verified_by=request.user; obj.save(update_fields=["is_verified","verified_by"]); log(request.user,"Resource verified",obj.title)
     messages.success(request,"Resource verified.")
     next_url=request.POST.get("next","")
@@ -347,7 +405,9 @@ def verify_resource(request,resource_id):
 @login_required
 def add_task(request,subject_id):
     subject=get_object_or_404(Subject,pk=subject_id); p=profile_for(request.user)
-    if not (request.user.is_staff or p.role in ("professor","representative")): return HttpResponseForbidden("Only professors, representatives, or administrators can create shared tasks.")
+    if p.role=="professor":
+        return HttpResponseForbidden("Professors cannot create tasks in restricted mode.")
+    if not (request.user.is_staff or p.role=="representative"): return HttpResponseForbidden("Only representatives or administrators can create shared tasks.")
     form=ToDoForm(request.POST or None)
     if request.method=="POST" and form.is_valid():
         obj=form.save(commit=False); obj.subject=subject; obj.created_by=request.user; obj.save(); log(request.user,"Task created",obj.title)
@@ -374,7 +434,7 @@ def profile(request):
     if request.method=="POST" and form.is_valid():
         form.save(); log(request.user,"Profile updated"); messages.success(request,"Your profile has been updated."); return redirect("profile")
     basic_complete=bool(request.user.first_name.strip() and request.user.last_name.strip() and request.user.email.strip())
-    academic_complete=bool(p.specialty_id and p.current_year)
+    academic_complete=bool(p.faculty_id) if p.role=="professor" else bool(p.specialty_id and p.current_year)
     bio_complete=bool(p.bio.strip())
     avatar_complete=bool(p.avatar or p.avatar_url.strip())
     completion_items=[
@@ -386,7 +446,9 @@ def profile(request):
     completed_count=sum(item["complete"] for item in completion_items)
     semester_number=1 if p.semester=="semester_1" else 2
     subjects=Subject.objects.none()
-    if p.specialty_id:
+    if p.role=="professor" and p.faculty_id:
+        subjects=Subject.objects.filter(specialty__faculty_id=p.faculty_id)
+    elif p.specialty_id:
         subjects=Subject.objects.filter(
             specialty__faculty_id=p.specialty.faculty_id,
             specialty_id=p.specialty_id,
@@ -408,6 +470,9 @@ def profile(request):
 
 @login_required
 def search(request):
+    p=profile_for(request.user)
+    if p.role=="professor":
+        return redirect("subject_list")
     q=request.GET.get("q","").strip(); subjects=Subject.objects.none(); resources=Resource.objects.none()
     if q:
         subjects=Subject.objects.filter(Q(name__icontains=q)|Q(code__icontains=q)|Q(description__icontains=q)).select_related("specialty")

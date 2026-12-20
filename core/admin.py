@@ -11,7 +11,7 @@ class SubjectAdmin(admin.ModelAdmin):
     list_display=("name","specialty","code"); list_filter=("specialty__faculty","specialty"); search_fields=("name","code")
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
-    list_display=("user","role","semester","specialty","current_year"); list_filter=("role","semester","specialty","current_year"); search_fields=("user__username","user__email")
+    list_display=("user","role","faculty","semester","specialty","current_year"); list_filter=("role","faculty","semester","specialty","current_year"); search_fields=("user__username","user__email")
 @admin.register(Resource)
 class ResourceAdmin(admin.ModelAdmin):
     list_display=("title","author","category","subject","submitted_by","is_verified","created_at"); list_filter=("category","is_verified","subject"); search_fields=("title","author","description")

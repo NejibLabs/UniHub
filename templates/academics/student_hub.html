@@ -157,7 +157,7 @@
               <a class="dashboard-resource-row" href="{% url 'subject_vault' resource.subject_id %}">
                 <span class="resource-mark"><i data-lucide="file-text" aria-hidden="true"></i></span>
                 <span class="resource-row-copy">
-                  <strong>{{ resource.title }}</strong>
+                  <strong>{{ resource.display_name }}</strong>
                   <small>{{ resource.subject.name }} <span aria-hidden="true">·</span> Author: {{ resource.author|default:"Not specified" }} <span aria-hidden="true">·</span> {{ resource.created_at|date:"M j, Y" }}</small>
                 </span>
                 {% if resource.is_verified %}<span class="resource-status is-verified">Verified</span>{% else %}<span class="resource-status is-review">In review</span>{% endif %}

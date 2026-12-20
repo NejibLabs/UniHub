@@ -17,11 +17,18 @@
         {% for field in form %}
           <div class="auth-field">
             <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
-            <div class="auth-input-wrap{% if field.name == 'password1' or field.name == 'password2' %} has-password-toggle{% endif %}">
-              {% if field.name == "username" %}<i data-lucide="user-round"></i>{% elif field.name == "email" %}<i data-lucide="mail"></i>{% elif field.name == "password1" or field.name == "password2" %}<i data-lucide="lock-keyhole"></i>{% else %}<i data-lucide="contact-round"></i>{% endif %}
-              {{ field }}
-              {% if field.name == "password1" or field.name == "password2" %}<button class="password-toggle" type="button" data-password-toggle="{{ field.id_for_label }}" aria-label="Show {{ field.label|lower }}" aria-pressed="false"><i data-lucide="eye"></i></button>{% endif %}
-            </div>
+            {% if field.name == "role" %}
+              <div class="auth-input-wrap auth-role-select">
+                <i data-lucide="user-round" aria-hidden="true"></i>
+                {{ field }}
+              </div>
+            {% else %}
+              <div class="auth-input-wrap{% if field.name == 'password1' or field.name == 'password2' %} has-password-toggle{% endif %}">
+                {% if field.name == "username" %}<i data-lucide="user-round"></i>{% elif field.name == "email" %}<i data-lucide="mail"></i>{% elif field.name == "password1" or field.name == "password2" %}<i data-lucide="lock-keyhole"></i>{% else %}<i data-lucide="contact-round"></i>{% endif %}
+                {{ field }}
+                {% if field.name == "password1" or field.name == "password2" %}<button class="password-toggle" type="button" data-password-toggle="{{ field.id_for_label }}" aria-label="Show {{ field.label|lower }}" aria-pressed="false"><i data-lucide="eye"></i></button>{% endif %}
+              </div>
+            {% endif %}
             {% for error in field.errors %}<small class="field-error" role="alert">{{ error }}</small>{% endfor %}
             {% if field.help_text %}<small class="auth-help">{{ field.help_text|safe }}</small>{% endif %}
           </div>

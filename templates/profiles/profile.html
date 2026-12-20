@@ -10,9 +10,14 @@
       <p class="profile-side-label">STUDENT SPACE</p>
       <nav class="profile-side-nav">
         <a class="active" href="{% url 'profile' %}" aria-current="page"><i data-lucide="user-round"></i><span>Profile</span></a>
-        <a href="{% url 'dashboard' %}"><i data-lucide="layout-dashboard"></i><span>My Hub</span></a>
-        <a href="{% url 'dashboard' %}#tasks"><i data-lucide="list-checks"></i><span>My Tasks</span></a>
-        <a href="{% url 'search' %}"><i data-lucide="folder-open"></i><span>Resources</span></a>
+        {% if profile_obj.role == "professor" %}
+          <a href="{% url 'news_feed' %}"><i data-lucide="newspaper"></i><span>News</span></a>
+          <a href="{% url 'subject_list' %}"><i data-lucide="book-open"></i><span>Subjects</span></a>
+        {% else %}
+          <a href="{% url 'dashboard' %}"><i data-lucide="layout-dashboard"></i><span>My Hub</span></a>
+          <a href="{% url 'dashboard' %}#tasks"><i data-lucide="list-checks"></i><span>My Tasks</span></a>
+          <a href="{% url 'search' %}"><i data-lucide="folder-open"></i><span>Resources</span></a>
+        {% endif %}
       </nav>
     </div>
     <section class="profile-summary-card academic-details-card">
