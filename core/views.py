@@ -194,8 +194,10 @@ def student_form(request):
     form_class=ProfessorProfileForm if profile.role=="professor" else StudentProfileForm
     form=form_class(request.POST or None,request.FILES or None,instance=profile)
     if request.method=="POST" and form.is_valid():
-        form.save()
+        saved_profile=form.save()
         if profile.role=="professor":
+            saved_profile.faculty=form.cleaned_data["faculty"]
+            saved_profile.save(update_fields=["faculty"])
             messages.success(request,"Your professor profile has been saved.")
             return redirect("subject_list")
         messages.success(request,"Your academic profile has been saved.")

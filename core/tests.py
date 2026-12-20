@@ -927,6 +927,12 @@ class UniHubTests(TestCase):
     self.assertContains(setup_response,'name="avatar"')
     self.assertNotContains(setup_response,'name="specialty"')
     self.assertNotContains(setup_response,'name="current_year"')
+    save_response=self.client.post(reverse("student_form"),{
+        "faculty":str(self.subject.specialty.faculty_id),
+    })
+    self.assertRedirects(save_response,reverse("subject_list"))
+    profile.refresh_from_db()
+    self.assertEqual(profile.faculty,self.subject.specialty.faculty)
  def test_professor_can_open_subjects_and_news_but_not_search_or_dashboard(self):
     self.prof.profile.faculty=self.subject.specialty.faculty
     self.prof.profile.save(update_fields=["faculty"])
