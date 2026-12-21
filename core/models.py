@@ -76,6 +76,8 @@ class UserProfile(models.Model):
     def save(self,*args,**kwargs):
         if self._state.adding and self.user_id and self.user.date_joined:
             self.semester=semester_for_date(timezone.localtime(self.user.date_joined).date())
+        if self.role!="professor" and self.specialty_id:
+            self.faculty_id=self.specialty.faculty_id
         super().save(*args,**kwargs)
     def refresh_semester(self):
         semester=current_semester()

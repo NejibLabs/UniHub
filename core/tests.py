@@ -898,6 +898,7 @@ class UniHubTests(TestCase):
     self.assertRedirects(setup_response,reverse("dashboard"))
     profile.refresh_from_db()
     self.assertEqual(profile.specialty,self.preparatory)
+    self.assertEqual(profile.faculty,self.preparatory.faculty)
     self.assertEqual(profile.current_year,2)
  def test_resource_name_includes_document_year(self):
     resource=Resource.objects.create(
