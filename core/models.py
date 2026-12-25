@@ -46,7 +46,7 @@ class Specialty(models.Model):
     def __str__(self): return f"{self.name} — {self.faculty.name}"
 
 class Subject(models.Model):
-    specialty=models.ForeignKey(Specialty,on_delete=models.CASCADE,related_name="subjects")
+    specialties=models.ManyToManyField(Specialty,blank=True,related_name="subjects")
     name=models.CharField(max_length=180)
     code=models.CharField(max_length=40,blank=True)
     description=models.TextField(blank=True)
@@ -58,6 +58,22 @@ class Subject(models.Model):
         default=1,
     )
     class Meta: ordering=["name"]
+    def __init__(self,*args,**kwargs):
+        legacy_specialty=kwargs.pop("specialty",None)
+        super().__init__(*args,**kwargs)
+        self._legacy_specialty=legacy_specialty
+    def save(self,*args,**kwargs):
+        super().save(*args,**kwargs)
+        if getattr(self,"_legacy_specialty",None) is not None:
+            self.specialties.add(self._legacy_specialty)
+            self._legacy_specialty=None
+    @property
+    def specialty(self):
+        return self.specialties.first()
+    @property
+    def specialty_id(self):
+        specialty=self.specialties.first()
+        return specialty.pk if specialty else None
     def __str__(self): return self.name
 
 class UserProfile(models.Model):

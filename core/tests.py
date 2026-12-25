@@ -751,6 +751,12 @@ class UniHubTests(TestCase):
         second_semester_response=self.client.get(reverse("dashboard"))
     self.assertContains(second_semester_response,second_semester.name)
     self.assertNotContains(second_semester_response,"Hydrology")
+ def test_subject_can_belong_to_multiple_specialties(self):
+    second_specialty=Specialty.objects.create(faculty=self.subject.specialties.first().faculty,name="Data Science")
+    self.subject.specialties.add(second_specialty)
+    self.assertEqual(self.subject.specialties.count(),2)
+    self.assertIn(self.subject,second_specialty.subjects.all())
+    self.assertIn(self.subject,self.student.profile.specialty.subjects.all())
  def test_specialty_page_groups_all_specialty_subjects_by_year_and_semester(self):
     second_semester=Subject.objects.create(
         specialty=self.student.profile.specialty,
@@ -912,6 +918,18 @@ class UniHubTests(TestCase):
     })
     self.assertFalse(form.is_valid())
     self.assertIn("specialty",form.errors)
+ def test_registration_rejects_weak_password_without_saving_account(self):
+    response=self.client.post(reverse("register"),{
+        "username":"weakpassworduser",
+        "email":"weakpassword@example.com",
+        "password1":"123",
+        "password2":"123",
+        "role":"student",
+    })
+    self.assertEqual(response.status_code,200)
+    self.assertContains(response,"too short")
+    self.assertFalse(User.objects.filter(username="weakpassworduser").exists())
+    self.assertFalse(UserProfile.objects.filter(user__email="weakpassword@example.com").exists())
  def test_registration_saves_selected_specialty_and_year(self):
     response=self.client.post(reverse("register"),{
         "username":"year2student",

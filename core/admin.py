@@ -8,7 +8,7 @@ class SpecialtyAdmin(admin.ModelAdmin):
     list_display=("name","faculty","cycle"); list_filter=("faculty","cycle"); search_fields=("name","faculty__name")
 @admin.register(Subject)
 class SubjectAdmin(admin.ModelAdmin):
-    list_display=("name","specialty","code"); list_filter=("specialty__faculty","specialty"); search_fields=("name","code")
+    list_display=("name","code"); list_filter=("specialties__faculty","specialties"); search_fields=("name","code","specialties__name")
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
     list_display=("user","role","faculty","semester","specialty","current_year"); list_filter=("role","faculty","semester","specialty","current_year"); search_fields=("user__username","user__email")

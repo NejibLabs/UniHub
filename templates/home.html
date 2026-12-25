@@ -105,7 +105,7 @@
                     {% for subject in subjects %}
                       <a class="hub-subject-row" href="{% url 'subject_vault' subject.id %}">
                         <span class="hub-subject-mark"><i data-lucide="book-marked"></i></span>
-                        <span class="hub-subject-copy"><b>{{ subject.name }}</b><small>{{ subject.specialty.name }}</small></span>
+                        <span class="hub-subject-copy"><b>{{ subject.name }}</b><small>{% for specialty in subject.specialties.all %}{{ specialty.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</small></span>
                         <span class="hub-year-chip">Year {{ subject.year }}</span>
                       </a>
                     {% empty %}

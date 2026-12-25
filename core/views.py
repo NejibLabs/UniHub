@@ -3,6 +3,7 @@ from django.contrib.auth import authenticate,login,logout
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count,Exists,OuterRef,Q
+from django.db import transaction
 from django.http import HttpResponseForbidden
 from django.shortcuts import render,redirect,get_object_or_404
 from django.db.models.functions import TruncMonth
@@ -26,7 +27,7 @@ def home(request):
         "specialty_count":Specialty.objects.count(),
         "total_resource_count":Resource.objects.count(),
         "student_count":UserProfile.objects.filter(role="student").count(),
-        "subjects":Subject.objects.select_related("specialty")[:3],
+        "subjects":Subject.objects.prefetch_related("specialties","specialties__faculty")[:3],
         "pending_task_count":ToDo.objects.filter(is_completed=False).count(),
         "pending_tasks":ToDo.objects.filter(is_completed=False).select_related("subject")[:2],
     })
@@ -139,7 +140,7 @@ def admin_dashboard(request):
         "chart_months":month_starts,
         "bar_metrics":bar_metrics,
         "latest_resources":Resource.objects.select_related(
-            "subject","subject__specialty","subject__specialty__faculty","submitted_by"
+            "subject","submitted_by"
         ).order_by("-created_at")[:20],
         "recent_activity":ActivityLog.objects.select_related("user")[:15],
         "contact_messages":ContactMessage.objects.select_related("user").order_by("-created_at"),
@@ -150,11 +151,12 @@ def register(request):
     if request.user.is_authenticated: return redirect("dashboard")
     form=RegisterForm(request.POST or None)
     if request.method=="POST" and form.is_valid():
-        user=form.save()
-        UserProfile.objects.create(
-            user=user,
-            role=form.cleaned_data.get("role") or "student",
-        )
+        with transaction.atomic():
+            user=form.save()
+            UserProfile.objects.create(
+                user=user,
+                role=form.cleaned_data.get("role") or "student",
+            )
         login(request,user); log(user,"Account created")
         messages.success(request,"Your account is ready. Complete your academic profile.")
         return redirect("student_form")
@@ -222,13 +224,13 @@ def dashboard(request):
     subjects=Subject.objects.none()
     if p.specialty_id:
         subjects=Subject.objects.filter(
-            specialty__faculty_id=p.specialty.faculty_id,
-            specialty_id=p.specialty_id,
+            specialties__faculty_id=p.specialty.faculty_id,
+            specialties__id=p.specialty_id,
             year=p.current_year,
             semester=semester_number,
-        ).select_related("specialty","specialty__faculty")
+        ).distinct().prefetch_related("specialties","specialties__faculty")
     tasks=ToDo.objects.filter(Q(assigned_to=request.user)|Q(created_by=request.user)).select_related("subject")
-    resources=Resource.objects.filter(subject__in=subjects).select_related("subject","subject__specialty","subject__specialty__faculty").order_by("-created_at")
+    resources=Resource.objects.filter(subject__in=subjects).select_related("subject","submitted_by").order_by("-created_at")
     verified_resource_count=resources.filter(is_verified=True).count()
     return render(request,"academics/student_hub.html",{
         "profile":p,
@@ -250,16 +252,16 @@ def subject_list(request):
 
     q=request.GET.get("q","").strip()
     specialty_id=request.GET.get("specialty","").strip()
-    subjects=Subject.objects.filter(specialty__faculty=profile.faculty).select_related(
-        "specialty","specialty__faculty"
+    subjects=Subject.objects.filter(specialties__faculty=profile.faculty).distinct().prefetch_related(
+        "specialties","specialties__faculty"
     )
     if q:
         subjects=subjects.filter(Q(name__icontains=q)|Q(code__icontains=q)|Q(description__icontains=q))
     if specialty_id:
-        subjects=subjects.filter(specialty_id=specialty_id)
+        subjects=subjects.filter(specialties__id=specialty_id)
 
     return render(request,"academics/subject_list.html",{
-        "subjects":subjects.order_by("specialty__name","year","semester","name"),
+        "subjects":subjects.order_by("specialties__name","year","semester","name").distinct(),
         "specialties":Specialty.objects.filter(faculty=profile.faculty).order_by("name"),
         "query":q,
         "selected_specialty":specialty_id,
@@ -274,7 +276,7 @@ def specialty_subjects(request):
         return redirect("student_form")
 
     specialty=profile.specialty
-    subjects=Subject.objects.filter(specialty=specialty).order_by("year","semester","name")
+    subjects=Subject.objects.filter(specialties=specialty).distinct().order_by("year","semester","name")
     subject_groups=[
         {
             "year":year,
@@ -381,7 +383,7 @@ def news_feed(request):
     })
 
 def subject_vault(request,subject_id):
-    subject=get_object_or_404(Subject.objects.select_related("specialty","specialty__faculty"),pk=subject_id)
+    subject=get_object_or_404(Subject.objects.prefetch_related("specialties","specialties__faculty"),pk=subject_id)
     resources=subject.resources.select_related("submitted_by","verified_by")
     tasks=subject.tasks.all()
     return render(request,"academics/subject_vault.html",{"subject":subject,"resources":resources,"tasks":tasks})
@@ -457,14 +459,14 @@ def profile(request):
     semester_number=1 if p.semester=="semester_1" else 2
     subjects=Subject.objects.none()
     if p.role=="professor" and p.faculty_id:
-        subjects=Subject.objects.filter(specialty__faculty_id=p.faculty_id)
+        subjects=Subject.objects.filter(specialties__faculty_id=p.faculty_id).distinct()
     elif p.specialty_id:
         subjects=Subject.objects.filter(
-            specialty__faculty_id=p.specialty.faculty_id,
-            specialty_id=p.specialty_id,
+            specialties__faculty_id=p.specialty.faculty_id,
+            specialties__id=p.specialty_id,
             year=p.current_year,
             semester=semester_number,
-        )
+        ).distinct()
     tasks=ToDo.objects.filter(Q(assigned_to=request.user)|Q(created_by=request.user)).distinct()
     return render(request,"profiles/profile.html",{
         "profile_obj":p,
@@ -498,8 +500,8 @@ def search(request):
                 Q(name__icontains=term)
                 | Q(code__icontains=term)
                 | Q(description__icontains=term)
-                | Q(specialty__name__icontains=term)
-                | Q(specialty__faculty__name__icontains=term)
+                | Q(specialties__name__icontains=term)
+                | Q(specialties__faculty__name__icontains=term)
             )
 
             term_resource_query = (
@@ -509,8 +511,8 @@ def search(request):
                 | Q(category__icontains=term)
                 | Q(subject__name__icontains=term)
                 | Q(subject__code__icontains=term)
-                | Q(subject__specialty__name__icontains=term)
-                | Q(subject__specialty__faculty__name__icontains=term)
+                | Q(subject__specialties__name__icontains=term)
+                | Q(subject__specialties__faculty__name__icontains=term)
                 | Q(submitted_by__username__icontains=term)
             )
 
@@ -534,8 +536,8 @@ def search(request):
 
             resource_query &= term_resource_query
 
-        subjects=Subject.objects.filter(subject_query).select_related("specialty","specialty__faculty")
+        subjects=Subject.objects.filter(subject_query).distinct().prefetch_related("specialties","specialties__faculty")
         resources=Resource.objects.filter(resource_query,is_verified=True).select_related(
-            "subject","subject__specialty","subject__specialty__faculty","submitted_by"
-        )
+            "subject","submitted_by"
+        ).distinct()
     return render(request,"search.html",{"query":q,"subjects":subjects,"resources":resources})

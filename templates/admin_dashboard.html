@@ -81,7 +81,7 @@
       <div class="list-row">
         <span>
           <b>{{ resource.display_name }}</b>
-          <small>{{ resource.get_category_display }} · {{ resource.subject.name }} · {{ resource.subject.specialty.name }} · {{ resource.submitted_by.username }} · {{ resource.created_at }}</small>
+          <small>{{ resource.get_category_display }} · {{ resource.subject.name }} · {% for specialty in resource.subject.specialties.all %}{{ specialty.name }}{% if not forloop.last %}, {% endif %}{% endfor %} · {{ resource.submitted_by.username }} · {{ resource.created_at }}</small>
         </span>
         {% if resource.is_verified %}
           <span class="pill good">Verified</span>

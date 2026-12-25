@@ -130,7 +130,10 @@
                   <span class="like-count">{{ post.like_count }}</span>
                 </button>
               </form>
-          </button>
+              <button class="comments-toggle" type="button" data-post-comments-toggle data-target="comments-{{ post.id }}" data-open-text="{{ post.comments.count }} {% if post.comments.count == 1 %}comment{% else %}comments{% endif %}" data-closed-text="{{ post.comments.count }} {% if post.comments.count == 1 %}comment{% else %}comments{% endif %}" aria-expanded="false">
+                <i data-lucide="message-circle" aria-hidden="true"></i>
+                {{ post.comments.count }} {% if post.comments.count == 1 %}comment{% else %}comments{% endif %}
+              </button>
             </div>
             <div class="comments-panel" id="comments-{{ post.id }}" hidden>
               {% if post.comments.all %}
