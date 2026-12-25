@@ -106,7 +106,7 @@ class Resource(models.Model):
     class Meta: ordering=["-is_verified","-created_at"]
     @property
     def display_name(self):
-        return f"{self.title} - {self.document_date.year}"
+        return f"{self.subject.name} - {self.title}, {self.document_date.year}"
     def __str__(self): return self.display_name
 
 class ToDo(models.Model):

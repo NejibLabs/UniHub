@@ -799,6 +799,7 @@ class UniHubTests(TestCase):
             "title":"Practice exam",
             "author":"Dr. Ada Lovelace",
             "category":"exam",
+            "document_date":"2026-12-25",
             "description":"Past paper",
             "url":"https://example.com/exam",
         },
@@ -904,12 +905,13 @@ class UniHubTests(TestCase):
     resource=Resource.objects.create(
         subject=self.subject,
         title="Hydrology exam",
+        category="exam",
         document_date=date(2024,6,15),
         url="https://example.com/exam",
         submitted_by=self.student,
     )
-    self.assertEqual(resource.display_name,"Hydrology exam - 2024")
-    self.assertEqual(str(resource),"Hydrology exam - 2024")
+    self.assertEqual(resource.display_name,"Hydrology - Hydrology exam, 2024")
+    self.assertEqual(str(resource),"Hydrology - Hydrology exam, 2024")
  def test_professor_registration_setup_has_only_faculty_and_avatar(self):
     response=self.client.post(reverse("register"),{
         "username":"faculty-professor",
