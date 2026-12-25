@@ -485,6 +485,57 @@ def search(request):
         return redirect("subject_list")
     q=request.GET.get("q","").strip(); subjects=Subject.objects.none(); resources=Resource.objects.none()
     if q:
-        subjects=Subject.objects.filter(Q(name__icontains=q)|Q(code__icontains=q)|Q(description__icontains=q)).select_related("specialty")
-        resources=Resource.objects.filter(Q(title__icontains=q)|Q(description__icontains=q),is_verified=True).select_related("subject")
+        subject_query=Q()
+        resource_query=Q()
+        month_numbers={
+            "jan":1,"january":1,"feb":2,"february":2,"mar":3,"march":3,
+            "apr":4,"april":4,"may":5,"jun":6,"june":6,"jul":7,"july":7,
+            "aug":8,"august":8,"sep":9,"sept":9,"september":9,
+            "oct":10,"october":10,"nov":11,"november":11,"dec":12,"december":12,
+        }
+        for term in q.lower().split():
+            subject_query &= (
+                Q(name__icontains=term)
+                | Q(code__icontains=term)
+                | Q(description__icontains=term)
+                | Q(specialty__name__icontains=term)
+                | Q(specialty__faculty__name__icontains=term)
+            )
+
+            term_resource_query = (
+                Q(title__icontains=term)
+                | Q(author__icontains=term)
+                | Q(description__icontains=term)
+                | Q(category__icontains=term)
+                | Q(subject__name__icontains=term)
+                | Q(subject__code__icontains=term)
+                | Q(subject__specialty__name__icontains=term)
+                | Q(subject__specialty__faculty__name__icontains=term)
+                | Q(submitted_by__username__icontains=term)
+            )
+
+            if term.isdigit() and len(term)==4:
+                term_resource_query |= Q(document_date__year=int(term))
+            try:
+                parsed_date=date.fromisoformat(term)
+            except ValueError:
+                parsed_date=None
+            if parsed_date:
+                term_resource_query |= Q(document_date=parsed_date)
+            if term in month_numbers:
+                term_resource_query |= Q(document_date__month=month_numbers[term])
+
+            category_codes=[
+                code for code,label in Resource.CATEGORY_CHOICES
+                if term in code.lower() or term in label.lower()
+            ]
+            if category_codes:
+                term_resource_query |= Q(category__in=category_codes)
+
+            resource_query &= term_resource_query
+
+        subjects=Subject.objects.filter(subject_query).select_related("specialty","specialty__faculty")
+        resources=Resource.objects.filter(resource_query,is_verified=True).select_related(
+            "subject","subject__specialty","subject__specialty__faculty","submitted_by"
+        )
     return render(request,"search.html",{"query":q,"subjects":subjects,"resources":resources})

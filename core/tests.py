@@ -203,10 +203,42 @@ class UniHubTests(TestCase):
     self.assertContains(response,"Your academic overview")
     self.assertContains(response,"Review hydrology notes")
  def test_search_page_has_its_own_campus_background_styles(self):
+    self.client.force_login(self.student)
     response=self.client.get(reverse("search"))
     self.assertEqual(response.status_code,200)
     self.assertContains(response,'<body class="search-body">',html=False)
     self.assertContains(response,"css/search.css")
+ def test_search_finds_verified_resources_by_subject_type_author_and_date(self):
+    resource=Resource.objects.create(
+        subject=self.subject,
+        title="Hydrology Final Exam",
+        author="Dr. Ada Lovelace",
+        category="exam",
+        document_date=date(2024,6,15),
+        url="https://example.com/hydrology-final",
+        submitted_by=self.student,
+        is_verified=True,
+    )
+    self.client.force_login(self.student)
+    for query in ("Hydrology","exam","Ada Lovelace","2024","2024-06-15","June"):
+        with self.subTest(query=query):
+            response=self.client.get(reverse("search"),{"q":query})
+            self.assertEqual(response.status_code,200)
+            self.assertIn(resource,response.context["resources"])
+ def test_search_accepts_multiple_resource_keywords(self):
+    resource=Resource.objects.create(
+        subject=self.subject,
+        title="Hydrology Final Exam",
+        author="Dr. Ada Lovelace",
+        category="exam",
+        document_date=date(2024,6,15),
+        url="https://example.com/hydrology-final",
+        submitted_by=self.student,
+        is_verified=True,
+    )
+    self.client.force_login(self.student)
+    response=self.client.get(reverse("search"),{"q":"Hydrology exam Ada 2024"})
+    self.assertIn(resource,response.context["resources"])
  def test_news_feed_filters_faculties_and_shows_empty_state(self):
     business=Faculty.objects.create(name="Business")
     engineering_post=NewsPost.objects.create(
