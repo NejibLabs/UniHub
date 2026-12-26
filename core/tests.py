@@ -208,6 +208,12 @@ class UniHubTests(TestCase):
     self.assertEqual(response.status_code,200)
     self.assertContains(response,'<body class="search-body">',html=False)
     self.assertContains(response,"css/search.css")
+ def test_search_page_uses_enhanced_search_layout(self):
+    self.client.force_login(self.student)
+    response=self.client.get(reverse("search"),{"q":"Hydrology"})
+    self.assertContains(response,'class="search-hero"')
+    self.assertContains(response,'class="search-form"')
+    self.assertContains(response,'class="search-results-grid"')
  def test_search_finds_verified_resources_by_subject_type_author_and_date(self):
     resource=Resource.objects.create(
         subject=self.subject,

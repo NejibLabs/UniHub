@@ -1,1 +1,135 @@
-{% extends "base.html" %}{% load static %}{% block title %}Search — UniHub{% endblock %}{% block body_class %}search-body{% endblock %}{% block extra_css %}<link rel="stylesheet" href="{% static 'css/search.css' %}">{% endblock %}{% block content %}<main class="app-page container search-page"><p class="kicker">FIND WHAT YOU NEED</p><h1>Search <em>UniHub.</em></h1><form class="filter-bar" method="get"><input name="q" value="{{ query }}" placeholder="Search subjects, exams, authors, document dates…"><button class="btn btn-primary btn-sm">Search</button></form>{% if query %}<div class="app-columns"><section class="panel"><h2>Subjects</h2>{% for s in subjects %}<a class="list-row" href="{% url 'subject_vault' s.id %}"><b>{{ s.name }}</b><small>{{ s.code|default:"Subject" }} · {% for specialty in s.specialties.all %}{{ specialty.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</small><span>↗</span></a>{% empty %}<p class="empty">No matching subjects.</p>{% endfor %}</section><section class="panel"><h2>Verified resources</h2>{% for r in resources %}<a class="list-row" href="{{ r.url }}" target="_blank" rel="noopener noreferrer"><b>{{ r.display_name }}</b><small>{{ r.get_category_display }} · {{ r.subject.name }} · Author: {{ r.author|default:"Not specified" }} · {{ r.document_date|date:"M j, Y" }}</small></a>{% empty %}<p class="empty">No matching verified resources.</p>{% endfor %}</section></div>{% else %}<p class="empty">Search subject names, codes, specialties, exam types, titles, authors, or document dates.</p>{% endif %}</main>{% endblock %}
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Search — UniHub{% endblock %}
+{% block body_class %}search-body{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/search.css' %}?v=2">{% endblock %}
+
+{% block content %}
+<main class="search-page">
+  <section class="search-hero" aria-labelledby="search-heading">
+    <div class="container search-hero-inner">
+      <p class="kicker">ACADEMIC DISCOVERY</p>
+      <h1 id="search-heading">Find what you need in <em>UniHub.</em></h1>
+      <p class="search-intro">Search subjects, verified materials, exam types, authors, specialties, or document dates.</p>
+
+      <form class="search-form" method="get" role="search">
+        <label class="sr-only" for="site-search">Search UniHub</label>
+        <span class="search-form-icon" aria-hidden="true"><i data-lucide="search"></i></span>
+        <input id="site-search" name="q" value="{{ query }}" placeholder="Try Hydrology, exam, or 2024..." autocomplete="off">
+        {% if query %}
+          <a class="search-clear" href="{% url 'search' %}" aria-label="Clear search"><i data-lucide="x"></i></a>
+        {% endif %}
+        <button class="search-submit" type="submit">Search <i data-lucide="arrow-right"></i></button>
+      </form>
+
+      {% if not query %}
+        <div class="search-shortcuts" aria-label="Popular search suggestions">
+          <span>Popular searches</span>
+          <a href="?q=exam">Exam</a>
+          <a href="?q=notes">Notes</a>
+          <a href="?q=2024">2024</a>
+          <a href="?q=Hydrology">Hydrology</a>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <div class="container search-content">
+    {% if query %}
+      <div class="search-results-heading">
+        <div>
+          <p class="kicker">SEARCH RESULTS</p>
+          <h2>Results for <span>“{{ query }}”</span></h2>
+        </div>
+        <p class="search-result-total">{{ subjects.count|add:resources.count }} results</p>
+      </div>
+
+      <div class="search-results-grid">
+        <section class="search-panel" aria-labelledby="subjects-heading">
+          <header class="search-panel-heading">
+            <div class="search-panel-title">
+              <span class="search-panel-icon" aria-hidden="true"><i data-lucide="book-open"></i></span>
+              <h2 id="subjects-heading">Subjects</h2>
+            </div>
+            <span class="search-count">{{ subjects.count }}</span>
+          </header>
+
+          <div class="search-results-list">
+            {% for s in subjects %}
+              <a class="subject-result-card" href="{% url 'subject_vault' s.id %}">
+                <span class="result-card-icon" aria-hidden="true"><i data-lucide="graduation-cap"></i></span>
+                <span class="result-card-copy">
+                  <strong>{{ s.name }}</strong>
+                  <small>
+                    {% if s.code %}<span class="result-code">{{ s.code }}</span>{% endif %}
+                    {% for specialty in s.specialties.all %}{{ specialty.name }}{% if not forloop.last %}, {% endif %}{% empty %}Subject{% endfor %}
+                  </small>
+                </span>
+                <span class="result-arrow" aria-hidden="true"><i data-lucide="arrow-up-right"></i></span>
+              </a>
+            {% empty %}
+              <div class="search-empty">
+                <span aria-hidden="true"><i data-lucide="book-x"></i></span>
+                <h3>No matching subjects</h3>
+                <p>Try another title, code, specialty, or faculty name.</p>
+              </div>
+            {% endfor %}
+          </div>
+        </section>
+
+        <section class="search-panel" aria-labelledby="resources-heading">
+          <header class="search-panel-heading">
+            <div class="search-panel-title">
+              <span class="search-panel-icon" aria-hidden="true"><i data-lucide="folder-open"></i></span>
+              <h2 id="resources-heading">Verified resources</h2>
+            </div>
+            <span class="search-count">{{ resources.count }}</span>
+          </header>
+
+          <div class="search-results-list">
+            {% for r in resources %}
+              <a class="resource-result-card" href="{{ r.url }}" target="_blank" rel="noopener noreferrer">
+                <span class="resource-type-icon {% if r.category == 'exam' %}is-exam{% elif r.category == 'notes' %}is-notes{% else %}is-other{% endif %}" aria-hidden="true">
+                  {% if r.category == "exam" %}<i data-lucide="clipboard-check"></i>{% elif r.category == "notes" %}<i data-lucide="notebook-tabs"></i>{% else %}<i data-lucide="file-text"></i>{% endif %}
+                </span>
+                <span class="result-card-copy">
+                  <strong>{{ r.display_name }}</strong>
+                  <small>{{ r.subject.name }} · {{ r.document_date|date:"M j, Y" }}</small>
+                  <span class="resource-meta">
+                    <span>{{ r.get_category_display }}</span>
+                    <span>Author: {{ r.author|default:"Not specified" }}</span>
+                  </span>
+                </span>
+                <span class="result-arrow" aria-hidden="true"><i data-lucide="external-link"></i></span>
+              </a>
+            {% empty %}
+              <div class="search-empty">
+                <span aria-hidden="true"><i data-lucide="folder-x"></i></span>
+                <h3>No matching resources</h3>
+                <p>Try a document title, author, subject, exam type, or year.</p>
+              </div>
+            {% endfor %}
+          </div>
+        </section>
+      </div>
+    {% else %}
+      <section class="search-guide" aria-labelledby="search-guide-heading">
+        <div class="search-guide-heading">
+          <span aria-hidden="true"><i data-lucide="sparkles"></i></span>
+          <div>
+            <p class="kicker">SEARCH SMARTER</p>
+            <h2 id="search-guide-heading">One search, more ways to find it</h2>
+          </div>
+        </div>
+        <div class="search-guide-grid">
+          <article><i data-lucide="book-open"></i><h3>By subject</h3><p>Search a subject name or code, such as Hydrology or HYD101.</p></article>
+          <article><i data-lucide="clipboard-check"></i><h3>By document type</h3><p>Find exams, notes, and other verified resource categories.</p></article>
+          <article><i data-lucide="calendar-days"></i><h3>By date</h3><p>Use a year, month, or exact date such as 2024 or 2024-06-15.</p></article>
+          <article><i data-lucide="user-round"></i><h3>By author</h3><p>Locate materials shared by a specific author or contributor.</p></article>
+        </div>
+      </section>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}
