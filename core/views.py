@@ -400,6 +400,11 @@ def add_resource(request,subject_id):
         messages.success(request,"Resource submitted for review."); return redirect("subject_vault",subject_id=subject.pk)
     return render(request,"academics/resource_form.html",{"form":form,"subject":subject})
 
+def open_resource(request,resource_id):
+    resource=get_object_or_404(Resource,pk=resource_id)
+    log(request.user,"Resource opened",f"{resource.display_name} | {resource.url}")
+    return redirect(resource.url)
+
 @login_required
 @require_POST
 def verify_resource(request,resource_id):

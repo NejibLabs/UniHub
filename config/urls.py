@@ -14,6 +14,7 @@ urlpatterns = [
  path("subject/<int:subject_id>/",views.subject_vault,name="subject_vault"),
  path("subject/<int:subject_id>/resources/add/",views.add_resource,name="add_resource"),
  path("resources/<int:resource_id>/verify/",views.verify_resource,name="verify_resource"),
+ path("resources/<int:resource_id>/open/",views.open_resource,name="open_resource"),
  path("subject/<int:subject_id>/tasks/add/",views.add_task,name="add_task"),
  path("tasks/<int:task_id>/toggle/",views.toggle_task,name="toggle_task"),
  path("profile/",views.profile,name="profile"), path("search/",views.search,name="search"), path("about/",views.about,name="about"),

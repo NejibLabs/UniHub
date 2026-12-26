@@ -11,7 +11,7 @@ import struct
 import tempfile
 import zlib
 from .forms import RegisterForm,StudentProfileForm
-from .models import Faculty,Specialty,Subject,UserProfile,Resource,ToDo,NewsPost,NewsLike,semester_for_date,years_for_specialty
+from .models import Faculty,Specialty,Subject,UserProfile,Resource,ToDo,NewsPost,NewsLike,ActivityLog,semester_for_date,years_for_specialty
 class UniHubTests(TestCase):
  def setUp(self):
     f=Faculty.objects.create(name="Engineering"); s=Specialty.objects.create(faculty=f,name="Ecological Informatics"); self.subject=Subject.objects.create(specialty=s,name="Hydrology",code="HYD101")
@@ -835,6 +835,22 @@ class UniHubTests(TestCase):
     self.assertEqual(self.client.post(reverse("toggle_task",args=[t.pk])).status_code,302)
     t.refresh_from_db()
     self.assertFalse(t.is_completed)
+ def test_open_resource_logs_authenticated_user_and_redirects(self):
+    resource=Resource.objects.create(
+        subject=self.subject,
+        title="Tracked Hydrology Exam",
+        category="exam",
+        document_date=date(2024,6,15),
+        url="https://example.com/tracked-exam",
+        submitted_by=self.student,
+        is_verified=True,
+    )
+    self.client.force_login(self.student)
+    response=self.client.get(reverse("open_resource",args=[resource.pk]))
+    self.assertRedirects(response,resource.url,fetch_redirect_response=False)
+    entry=ActivityLog.objects.get(action="Resource opened")
+    self.assertEqual(entry.user,self.student)
+    self.assertIn(resource.display_name,entry.details)
  def test_resource_category_is_saved_and_displayed(self):
     self.client.force_login(self.student)
     response=self.client.post(

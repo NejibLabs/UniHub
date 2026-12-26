@@ -89,7 +89,7 @@
 
           <div class="search-results-list">
             {% for r in resources %}
-              <a class="resource-result-card" href="{{ r.url }}" target="_blank" rel="noopener noreferrer">
+              <a class="resource-result-card" href="{% url 'open_resource' r.id %}" target="_blank" rel="noopener noreferrer">
                 <span class="resource-type-icon {% if r.category == 'exam' %}is-exam{% elif r.category == 'notes' %}is-notes{% else %}is-other{% endif %}" aria-hidden="true">
                   {% if r.category == "exam" %}<i data-lucide="clipboard-check"></i>{% elif r.category == "notes" %}<i data-lucide="notebook-tabs"></i>{% else %}<i data-lucide="file-text"></i>{% endif %}
                 </span>
